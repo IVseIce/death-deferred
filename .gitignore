@@ -1,0 +1,15 @@
+/out/
+/dist/
+/release/
+/package/
+/reference/
+/.agents/
+/.claude/
+/.vs/
+/.cache/
+*.user
+*.VC.db
+*.VC.opendb
+*.pdb
+*.ipdb
+*.iobj

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
+  "name": "death-deferred",
+  "version-string": "1.0.0",
+  "description": "A native SKSE player-death deferral plugin.",
+  "dependencies": [
+    "commonlibsse-ng-flatrim"
+  ]
+}
