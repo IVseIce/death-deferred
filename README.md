@@ -1,5 +1,7 @@
 # Death Deferred
 
+100% AI coding & writing.
+
 Death Deferred is a lightweight native SKSE plugin that gives the player a configurable last chance when lethal damage is received in combat. It has no Papyrus scripts and does not add quests, aliases, or task-script hooks. The gameplay core is driven by one verified native damage hook and fails open when a required runtime check cannot be satisfied.
 
 Implemented features:
