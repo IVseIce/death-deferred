@@ -14,6 +14,7 @@
 #    include "DeathDeferred/FeedbackService.h"
 #    include "DeathDeferred/LethalDamageHook.h"
 #    include "DeathDeferred/SerializationService.h"
+#    include "DeathDeferred/TriggerController.h"
 #endif
 
 #include <RE/Skyrim.h>
@@ -102,6 +103,7 @@ namespace DeathDeferred
 #endif
 
 #if DEATH_DEFERRED_ENABLE_CORE
+        TriggerController::SetGameplayReady(false);
         ConfigService::Load();
         if (!DebuffService::Install()) {
             SKSE::log::critical("Death Deferred disabled because the debuff service could not be installed");
@@ -119,10 +121,12 @@ namespace DeathDeferred
         SKSE::log::info("New game");
 
 #if DEATH_DEFERRED_ENABLE_CORE
+        TriggerController::SetGameplayReady(false);
         ConfigService::Load();
         DebuffService::Reset();
         FeedbackService::Reset();
         LethalDamageHook::Reset();
+        TriggerController::SetGameplayReady(true);
 #endif
     }
 
@@ -131,6 +135,7 @@ namespace DeathDeferred
         SKSE::log::info("Pre-load game");
 
 #if DEATH_DEFERRED_ENABLE_CORE
+        TriggerController::SetGameplayReady(false);
         DebuffService::Reset();
         FeedbackService::Reset();
         LethalDamageHook::Reset();
@@ -146,6 +151,7 @@ namespace DeathDeferred
         DebuffService::Reset();
         FeedbackService::Reset();
         LethalDamageHook::ResetTransient();
+        TriggerController::SetGameplayReady(true);
 #endif
     }
 
@@ -154,6 +160,7 @@ namespace DeathDeferred
         SKSE::log::info("Game state reverted");
 
 #if DEATH_DEFERRED_ENABLE_CORE
+        TriggerController::SetGameplayReady(false);
         DebuffService::Reset();
         FeedbackService::Reset();
         LethalDamageHook::Reset();

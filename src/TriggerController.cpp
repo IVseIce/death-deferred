@@ -23,6 +23,7 @@ namespace
     std::atomic_int64_t protectionUntil{ 0 };
     std::atomic_int64_t cooldownUntil{ 0 };
     std::atomic<float> protectedHealth{ 0.0F };
+    std::atomic_bool gameplayReady{ false };
 
     // ActorValue changes are committed on the game thread. These values are
     // deliberately non-atomic so the state transition remains one transaction.
@@ -79,6 +80,13 @@ namespace DeathDeferred::TriggerController
     bool HandleNegativeHealthChange(RE::PlayerCharacter* a_player, float a_healthDelta)
     {
         if (!a_player) {
+            return false;
+        }
+
+        // Skyrim mutates player ActorValues while a save is being loaded.
+        // Those transitions are not gameplay damage and must never consume a
+        // resource or increment the persistent rescue window.
+        if (!gameplayReady.load(std::memory_order_acquire)) {
             return false;
         }
 
@@ -172,6 +180,11 @@ namespace DeathDeferred::TriggerController
         triggersUsed = a_state.triggersUsed;
         windowStartGameDays = a_state.windowStartGameDays;
         windowActive = a_state.windowActive;
+    }
+
+    void SetGameplayReady(bool a_ready) noexcept
+    {
+        gameplayReady.store(a_ready, std::memory_order_release);
     }
 
     void ResetTransient() noexcept

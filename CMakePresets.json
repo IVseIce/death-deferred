@@ -11,10 +11,6 @@
       "displayName": "Ninja Multi-Config with MSVC x64",
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
-      "environment": {
-        "VCPKG_DOWNLOADS": "${sourceDir}/out/vcpkg_downloads",
-        "VCPKG_BINARY_SOURCES": "clear;files,${sourceDir}/out/vcpkg_binary_cache,readwrite"
-      },
       "cacheVariables": {
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",

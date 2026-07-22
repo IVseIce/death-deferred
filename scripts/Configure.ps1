@@ -35,17 +35,11 @@ if (-not (Test-Path -LiteralPath $devCmd)) {
     throw "VsDevCmd.bat was not found at: $devCmd"
 }
 
-$localAppData = Join-Path $projectRoot 'out\vcpkg_localappdata'
-$vcpkgDownloads = Join-Path $projectRoot 'out\vcpkg_downloads'
-$vcpkgBinaryCache = Join-Path $projectRoot 'out\vcpkg_binary_cache'
 $probeDefinition = if ($HealthDamageProbe) { '-DDEATH_DEFERRED_ENABLE_HEALTH_DAMAGE_PROBE=ON' } else { '-DDEATH_DEFERRED_ENABLE_HEALTH_DAMAGE_PROBE=OFF' }
 $avgObserverDefinition = if ($AvgObserver) { '-DDEATH_DEFERRED_ENABLE_AVG_OBSERVER=ON' } else { '-DDEATH_DEFERRED_ENABLE_AVG_OBSERVER=OFF' }
 $coreDefinition = if ($Core) { '-DDEATH_DEFERRED_ENABLE_CORE=ON' } else { '-DDEATH_DEFERRED_ENABLE_CORE=OFF' }
 $command = @(
     ('set "VCPKG_ROOT={0}"' -f $VcpkgRoot),
-    ('set "LOCALAPPDATA={0}"' -f $localAppData),
-    ('set "VCPKG_DOWNLOADS={0}"' -f $vcpkgDownloads),
-    ('set "VCPKG_BINARY_SOURCES=clear;files,{0},readwrite"' -f $vcpkgBinaryCache),
     ('call "{0}" -arch=x64 -host_arch=x64' -f $devCmd),
     "cmake --fresh --preset ninja-multi-x64 $probeDefinition $avgObserverDefinition $coreDefinition",
     "cmake --build --preset $($Configuration.ToLowerInvariant())"

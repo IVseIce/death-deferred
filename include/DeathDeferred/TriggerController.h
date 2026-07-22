@@ -24,6 +24,7 @@ namespace DeathDeferred::TriggerController
 
     [[nodiscard]] PersistentState GetPersistentState() noexcept;
     void RestorePersistentState(const PersistentState& a_state) noexcept;
+    void SetGameplayReady(bool a_ready) noexcept;
     void ResetTransient() noexcept;
     void Reset() noexcept;
 }
