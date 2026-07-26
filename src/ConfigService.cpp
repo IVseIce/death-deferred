@@ -67,6 +67,58 @@ namespace
         return std::nullopt;
     }
 
+    [[nodiscard]] std::optional<DeathDeferred::ConfigService::CostMode> ParseCostMode(
+        std::string_view a_value,
+        bool a_allowFallback)
+    {
+        using DeathDeferred::ConfigService::CostMode;
+
+        const auto value = Lower(a_value);
+        if (value == "filledblacksoulgem") {
+            return CostMode::kFilledBlackSoulGem;
+        }
+        if (value == "dragonsoul") {
+            return CostMode::kDragonSoul;
+        }
+        if (value == "gold") {
+            return CostMode::kGold;
+        }
+        if (a_allowFallback && value == "fallback") {
+            return CostMode::kFallback;
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] bool ParseFallbackOrder(
+        std::string_view a_value,
+        std::array<DeathDeferred::ConfigService::CostMode, 3>& a_destination)
+    {
+        std::array<DeathDeferred::ConfigService::CostMode, 3> parsed{};
+        std::size_t index = 0;
+        auto remaining = a_value;
+
+        while (true) {
+            const auto separator = remaining.find(',');
+            const auto token = remaining.substr(0, separator);
+            const auto mode = ParseCostMode(token, false);
+            if (!mode || index >= parsed.size()) {
+                return false;
+            }
+            parsed[index++] = *mode;
+
+            if (separator == std::string_view::npos) {
+                break;
+            }
+            remaining.remove_prefix(separator + 1);
+        }
+
+        if (index != parsed.size() || parsed[0] == parsed[1] || parsed[0] == parsed[2] || parsed[1] == parsed[2]) {
+            return false;
+        }
+        a_destination = parsed;
+        return true;
+    }
+
     [[nodiscard]] const std::string* Find(const Document& a_document,
                                           std::string_view a_section,
                                           std::string_view a_key)
@@ -139,15 +191,25 @@ namespace
 
     [[nodiscard]] bool Validate(const DeathDeferred::ConfigService::Config& a_config)
     {
+        using DeathDeferred::ConfigService::CostMode;
+
         const auto validDuration = [](float a_value) {
             return std::isfinite(a_value) && a_value >= 0.0F && a_value <= 3600.0F;
         };
+        const auto fallbackOrder = a_config.fallbackOrder;
+        const auto invalidFallbackOrder = fallbackOrder[0] == CostMode::kFallback ||
+                                          fallbackOrder[1] == CostMode::kFallback ||
+                                          fallbackOrder[2] == CostMode::kFallback ||
+                                          fallbackOrder[0] == fallbackOrder[1] ||
+                                          fallbackOrder[0] == fallbackOrder[2] ||
+                                          fallbackOrder[1] == fallbackOrder[2];
         if (a_config.maxTriggersPerWindow > 1000 || !std::isfinite(a_config.resetWindowGameHours) ||
             a_config.resetWindowGameHours <= 0.0F || a_config.resetWindowGameHours > 87600.0F ||
             !validDuration(a_config.cooldownSeconds) || !validDuration(a_config.invulnerabilitySeconds) ||
             !std::isfinite(a_config.restoreHealthPercent) || a_config.restoreHealthPercent <= 0.0F ||
             a_config.restoreHealthPercent > 100.0F || a_config.blackSoulGemCount == 0 ||
-            a_config.dragonSoulCount == 0 || a_config.goldCost == 0 || a_config.attributeCountMin < 1 ||
+            a_config.dragonSoulCount == 0 || a_config.goldCost == 0 || invalidFallbackOrder ||
+            a_config.attributeCountMin < 1 ||
             a_config.attributeCountMin > a_config.attributeCountMax || a_config.attributeCountMax > 3 ||
             !std::isfinite(a_config.penaltyPercentMin) || !std::isfinite(a_config.penaltyPercentMax) ||
             !std::isfinite(a_config.totalPenaltyCapPercent) || a_config.penaltyPercentMin < 0.0F ||
@@ -295,15 +357,18 @@ namespace DeathDeferred::ConfigService
         }
 
         if (const auto mode = Find(document, "Cost", "sMode")) {
-            const auto value = Lower(*mode);
-            if (value == "filledblacksoulgem") {
-                candidate.costMode = CostMode::kFilledBlackSoulGem;
-            } else if (value == "dragonsoul") {
-                candidate.costMode = CostMode::kDragonSoul;
-            } else if (value == "gold") {
-                candidate.costMode = CostMode::kGold;
-            } else {
+            const auto parsed = ParseCostMode(*mode, true);
+            if (!parsed) {
                 SKSE::log::error("Unknown [Cost] sMode = {}", *mode);
+                valid = false;
+            } else {
+                candidate.costMode = *parsed;
+            }
+        }
+
+        if (const auto fallbackOrder = Find(document, "Cost", "sFallbackOrder")) {
+            if (!ParseFallbackOrder(*fallbackOrder, candidate.fallbackOrder)) {
+                SKSE::log::error("Invalid [Cost] sFallbackOrder = {}; expected each resource exactly once", *fallbackOrder);
                 valid = false;
             }
         }
@@ -315,14 +380,17 @@ namespace DeathDeferred::ConfigService
 
         activeConfig = candidate;
         SKSE::log::info("Configuration loaded: enabled={}, requireCombat={}, restore={:.1f}%, protection={:.3f}s, "
-                        "cooldown={:.3f}s, maxTriggers={}, resetHours={:.3f}, costMode={}, debuffCount={}-{}, "
+                        "cooldown={:.3f}s, maxTriggers={}, resetHours={:.3f}, costMode={}, "
+                        "fallbackOrder={}>{}>{}, debuffCount={}-{}, "
                         "debuffPenalty={:.1f}-{:.1f}%, debuffCap={:.1f}%, debuffClear={:.3f}s, protectionFx={}, "
                         "protectionFxDuration={:.3f}s, burstFx={}({}), burstFxDuration={:.3f}s, sound={}({}), "
                         "soundVolume={:.2f}, layeredGain={}, notification={}",
                         candidate.enabled, candidate.requireCombat, candidate.restoreHealthPercent,
                         candidate.invulnerabilitySeconds, candidate.cooldownSeconds, candidate.maxTriggersPerWindow,
-                        candidate.resetWindowGameHours, CostModeName(candidate.costMode), candidate.attributeCountMin,
-                        candidate.attributeCountMax, candidate.penaltyPercentMin, candidate.penaltyPercentMax,
+                        candidate.resetWindowGameHours, CostModeName(candidate.costMode),
+                        CostModeName(candidate.fallbackOrder[0]), CostModeName(candidate.fallbackOrder[1]),
+                        CostModeName(candidate.fallbackOrder[2]), candidate.attributeCountMin, candidate.attributeCountMax,
+                        candidate.penaltyPercentMin, candidate.penaltyPercentMax,
                         candidate.totalPenaltyCapPercent, candidate.debuffClearDelaySeconds, candidate.enableFx,
                         candidate.invulnerabilitySeconds, candidate.enableBurstFx,
                         BurstFxPresetName(candidate.burstFxPreset), candidate.burstFxDurationSeconds,
@@ -345,6 +413,8 @@ namespace DeathDeferred::ConfigService
             return "DragonSoul";
         case CostMode::kGold:
             return "Gold";
+        case CostMode::kFallback:
+            return "Fallback";
         default:
             return "Unknown";
         }

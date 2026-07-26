@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace DeathDeferred::ConfigService
@@ -8,7 +9,8 @@ namespace DeathDeferred::ConfigService
     {
         kFilledBlackSoulGem,
         kDragonSoul,
-        kGold
+        kGold,
+        kFallback
     };
 
     enum class BurstFxPreset : std::uint8_t
@@ -41,6 +43,11 @@ namespace DeathDeferred::ConfigService
         std::uint32_t blackSoulGemCount{ 1 };
         std::uint32_t dragonSoulCount{ 1 };
         std::uint32_t goldCost{ 1000 };
+        std::array<CostMode, 3> fallbackOrder{
+            CostMode::kFilledBlackSoulGem,
+            CostMode::kDragonSoul,
+            CostMode::kGold
+        };
         bool allowBlackStar{ false };
 
         std::uint32_t attributeCountMin{ 1 };

@@ -195,6 +195,44 @@ namespace
             nullptr);
         return a_player->GetItemCount(gold) <= before - required;
     }
+
+    [[nodiscard]] DeathDeferred::ResourceService::ConsumptionResult TryConsumeMode(
+        RE::PlayerCharacter* a_player,
+        const DeathDeferred::ConfigService::Config& a_config,
+        DeathDeferred::ConfigService::CostMode a_mode)
+    {
+        using DeathDeferred::ConfigService::CostMode;
+        using DeathDeferred::ResourceService::ConsumptionResult;
+
+        ConsumptionResult result;
+        result.mode = a_mode;
+
+        if (!a_player) {
+            return result;
+        }
+
+        switch (a_mode) {
+        case CostMode::kFilledBlackSoulGem:
+            result.amount = a_config.blackSoulGemCount;
+            result.consumed = ConsumeFilledBlackSoulGems(
+                a_player,
+                result.amount,
+                a_config.allowBlackStar);
+            break;
+        case CostMode::kDragonSoul:
+            result.amount = a_config.dragonSoulCount;
+            result.consumed = ConsumeDragonSouls(a_player, result.amount);
+            break;
+        case CostMode::kGold:
+            result.amount = a_config.goldCost;
+            result.consumed = ConsumeGold(a_player, result.amount);
+            break;
+        case CostMode::kFallback:
+        default:
+            break;
+        }
+        return result;
+    }
 }
 
 namespace DeathDeferred::ResourceService
@@ -203,28 +241,22 @@ namespace DeathDeferred::ResourceService
         RE::PlayerCharacter* a_player,
         const ConfigService::Config& a_config)
     {
-        ConsumptionResult result;
-        result.mode = a_config.costMode;
-
-        switch (a_config.costMode) {
-        case ConfigService::CostMode::kFilledBlackSoulGem:
-            result.amount = a_config.blackSoulGemCount;
-            result.consumed = ConsumeFilledBlackSoulGems(
-                a_player,
-                result.amount,
-                a_config.allowBlackStar);
-            break;
-        case ConfigService::CostMode::kDragonSoul:
-            result.amount = a_config.dragonSoulCount;
-            result.consumed = ConsumeDragonSouls(a_player, result.amount);
-            break;
-        case ConfigService::CostMode::kGold:
-            result.amount = a_config.goldCost;
-            result.consumed = ConsumeGold(a_player, result.amount);
-            break;
-        default:
-            break;
+        if (a_config.costMode != ConfigService::CostMode::kFallback) {
+            return TryConsumeMode(a_player, a_config, a_config.costMode);
         }
+
+        for (const auto mode : a_config.fallbackOrder) {
+            auto result = TryConsumeMode(a_player, a_config, mode);
+            if (result.consumed) {
+                SKSE::log::info("Fallback cost consumed with mode={}, amount={}",
+                                ConfigService::CostModeName(result.mode),
+                                result.amount);
+                return result;
+            }
+        }
+
+        ConsumptionResult result;
+        result.mode = ConfigService::CostMode::kFallback;
         return result;
     }
 }
